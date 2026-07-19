@@ -1,0 +1,4 @@
+# FieldNotes third-party integration keys (do not commit real secrets!)
+WEATHER_API_KEY=wx-8f42c1d97e3b4a05
+MAP_TILES_KEY=mt-51c9b3e02d7f48aa
+ARCHIVE_BUCKET_CRED=arc-u0:9e27d4f16b3c

@@ -1,0 +1,4 @@
+data/
+proxy/proxy
+__pycache__/
+*.pyc

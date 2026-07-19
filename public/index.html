@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FieldNotes</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { border-bottom: 2px solid #4a7c59; padding-bottom: .3rem; }
+  section { margin: 1.2rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+  input, textarea, button { font: inherit; margin: .2rem 0; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: .35rem; }
+  button { padding: .4rem 1rem; background: #4a7c59; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  .note { border-left: 3px solid #4a7c59; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8f6; }
+  .muted { color: #777; font-size: .85rem; }
+  pre { background: #f4f4f4; padding: .6rem; overflow-x: auto; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>FieldNotes</h1>
+<p class="muted">A lightweight field-observation notebook.</p>
+
+<section id="auth">
+  <h2>Account</h2>
+  <input id="user" placeholder="username" autocomplete="off">
+  <input id="pass" type="password" placeholder="password">
+  <button onclick="register()">Register</button>
+  <button onclick="login()">Log in</button>
+  <span id="who" class="muted"></span>
+</section>
+
+<section id="compose" class="hidden">
+  <h2>New note</h2>
+  <input id="title" placeholder="title (e.g. Heron sighting at north pond)">
+  <input id="tags" placeholder="tags, comma separated">
+  <textarea id="body" rows="4" placeholder="observation details"></textarea>
+  <button onclick="addNote()">Save note</button>
+</section>
+
+<section id="list" class="hidden">
+  <h2>Notes</h2>
+  <div id="notes"></div>
+  <button onclick="refresh()">Refresh</button>
+  <button onclick="doExport()">Export bundle</button>
+  <span id="exportOut" class="muted"></span>
+</section>
+
+<section id="report">
+  <h2>Usage report</h2>
+  <input id="tpl" placeholder="custom report template (optional)">
+  <button onclick="loadReport()">Load report</button>
+  <pre id="reportOut"></pre>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let data; try { data = JSON.parse(text); } catch { data = text; }
+  return { status: r.status, data };
+}
+
+async function register() {
+  const { data } = await api('/api/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user: $('user').value, pass: $('pass').value }),
+  });
+  $('who').textContent = JSON.stringify(data);
+}
+
+async function login() {
+  const { status, data } = await api('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user: $('user').value, pass: $('pass').value }),
+  });
+  if (status === 200) {
+    $('who').textContent = 'logged in as ' + $('user').value;
+    $('compose').classList.remove('hidden');
+    $('list').classList.remove('hidden');
+    refresh();
+  } else {
+    $('who').textContent = JSON.stringify(data);
+  }
+}
+
+async function addNote() {
+  await api('/api/notes', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: $('title').value,
+      tags: $('tags').value.split(',').map(s => s.trim()).filter(Boolean),
+      body: $('body').value,
+    }),
+  });
+  $('title').value = $('body').value = $('tags').value = '';
+  refresh();
+}
+
+async function refresh() {
+  const { data } = await api('/api/notes');
+  $('notes').innerHTML = (data.notes || []).map(n =>
+    `<div class="note"><b>${esc(n.title)}</b> <span class="muted">${esc((n.tags||[]).join(', '))}</span><br>${esc(n.body)}</div>`
+  ).join('') || '<span class="muted">no notes yet</span>';
+}
+
+async function doExport() {
+  const { data } = await api('/api/export', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  $('exportOut').textContent = data.file ? 'saved: ' + data.file : JSON.stringify(data);
+}
+
+async function loadReport() {
+  const tpl = $('tpl').value;
+  const r = await fetch('/report/daily' + (tpl ? '?tpl=' + encodeURIComponent(tpl) : ''));
+  $('reportOut').textContent = await r.text();
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+</script>
+</body>
+</html>
